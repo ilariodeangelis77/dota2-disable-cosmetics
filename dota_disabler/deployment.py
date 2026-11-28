@@ -33,7 +33,7 @@ from .model_patcher import (
     offset_model_attachments,
     patch_model_material_groups_batch,
 )
-from .paths import path_under
+from .paths import copy_staged_file, display_path, extended_length_path, path_under
 from .progress import DEPLOYMENT_PHASE_WEIGHTS, WeightedProgress
 from .reporting import write_json
 from .resources import (
@@ -314,6 +314,9 @@ def deploy_overrides(
     # ``items_schema`` remains in the API for compatibility with pre-0.7 callers;
     # current Dota ignores a recognized-language economy-schema overlay.
     del items_schema
+    # Staged and extracted resource paths can exceed Windows MAX_PATH.
+    cache = extended_length_path(cache)
+    work = extended_length_path(work)
     interface_language = normalize_dota_interface_language(interface_language)
     selected_categories = (
         set(enabled_categories)
@@ -660,8 +663,7 @@ def deploy_overrides(
                 )
             )
         else:
-            destination.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(source, destination)
+            copy_staged_file(source, destination)
         staged_files.append(target_relative)
         deployment_progress.work(
             "staging",
@@ -683,7 +685,7 @@ def deploy_overrides(
         if not allow_missing:
             raise GeneratorError(
                 f"{len(missing)} replacement source resource(s) were not extracted. "
-                f"The Dota directory was not modified; see {missing_path}. "
+                f"The Dota directory was not modified; see {display_path(missing_path)}. "
                 "Use --allow-missing only if a partial build is intentional."
             )
     elif missing_path.is_file():

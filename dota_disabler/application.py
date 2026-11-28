@@ -36,7 +36,12 @@ from .domain import (
 )
 from .errors import GeneratorError
 from .model_patcher import find_model_patcher, validate_model_patcher
-from .paths import application_root, path_under
+from .paths import (
+    application_root,
+    display_path,
+    extended_length_path,
+    path_under,
+)
 from .planning import (
     apply_missing_particle_fallbacks,
     apply_model_skin_material_fallbacks,
@@ -126,7 +131,10 @@ def load_or_extract_schema(
         pending = {path_under(cache, resource) for resource in resources}
         for path in pending:
             if not path.is_file():
-                raise FileNotFoundError(f"Required schema #base file was not found in Dota's VPK: {path}")
+                raise FileNotFoundError(
+                    "Required schema #base file was not found in Dota's VPK: "
+                    f"{display_path(path)}"
+                )
         scanned.update(pending)
     return items, heroes, units
 
@@ -226,16 +234,19 @@ def _build_cosmetics_unlocked(
     validate_vpk_extractor(extractor)
     build_progress.work("validation", 3, 5, "Bundled VPK extractor validated")
     language = validate_language(options.language)
-    work = (
+    work_root = (
         Path(options.work).expanduser().resolve()
         if options.work
         else application_root() / ".work"
     )
+    # Extracted and staged Dota resources can exceed Windows MAX_PATH below a
+    # deeply extracted release folder; files that users open keep plain paths.
+    work = extended_length_path(work_root)
     cache = work / "extracted"
-    report = work / "model-plan.json"
+    report = work_root / "model-plan.json"
     output_root = dota / "game" / f"dota_{language}"
     pak = dota / "game/dota/pak01_dir.vpk"
-    history_path = work / HISTORY_FILENAME
+    history_path = work_root / HISTORY_FILENAME
     build_progress.work("validation", 4, 5, "Build paths and language validated")
     try:
         history: Optional[dict] = read_version_history(history_path)

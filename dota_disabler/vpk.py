@@ -13,7 +13,14 @@ from typing import Iterable, Optional
 
 from .domain import ProgressCallback, WorkProgressCallback
 from .errors import GeneratorError
-from .paths import path_under, runtime_asset_root, source_root
+from .paths import (
+    copy_staged_file,
+    describe_os_error,
+    display_path,
+    path_under,
+    runtime_asset_root,
+    source_root,
+)
 from .resources import canonical, compiled_override_path, is_safe_resource_path
 
 
@@ -51,15 +58,12 @@ def find_vpk_extractor(explicit: Optional[str]) -> Path:
     )
 
 
-def run(
+def _launch_helper(
     command: list[str],
     *,
-    quiet: bool = False,
-    progress: ProgressCallback = print,
-    progress_update: Optional[WorkProgressCallback] = None,
+    quiet: bool,
+    progress_update: Optional[WorkProgressCallback],
 ) -> subprocess.CompletedProcess[str]:
-    if not quiet:
-        progress(f"+ {subprocess.list2cmdline(command)}")
     if progress_update is None:
         process = subprocess.run(
             command,
@@ -116,6 +120,25 @@ def run(
             stdout="".join(output_lines),
             stderr=stderr,
         )
+    return process
+
+
+def run(
+    command: list[str],
+    *,
+    quiet: bool = False,
+    progress: ProgressCallback = print,
+    progress_update: Optional[WorkProgressCallback] = None,
+) -> subprocess.CompletedProcess[str]:
+    if not quiet:
+        progress(f"+ {subprocess.list2cmdline(command)}")
+    try:
+        process = _launch_helper(command, quiet=quiet, progress_update=progress_update)
+    except OSError as exc:
+        raise GeneratorError(
+            f"Could not run the compiled-resource helper {display_path(Path(command[0]))}: "
+            f"{describe_os_error(exc)}"
+        ) from exc
     if process.returncode != 0:
         detail = ""
         if quiet:
@@ -368,8 +391,7 @@ def stage_language_support(
                 f"Interface language resource was not extracted: {source_relative}"
             )
         destination = path_under(staging, target_relative)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+        copy_staged_file(source, destination)
         staged.append(target_relative)
         if progress_update is not None:
             progress_update("stage", index, len(resources_by_target))
@@ -440,8 +462,7 @@ def stage_core_language_support(
             resources_by_target[target_relative] = selected_source
     for target_relative, source in sorted(resources_by_target.items()):
         destination = path_under(staging, target_relative)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(source, destination)
+        copy_staged_file(source, destination)
     if resources_by_target:
         progress(
             f"Added {len(resources_by_target)} loose core localization resource(s) "
@@ -472,8 +493,7 @@ def stage_hero_demo_language_support(
     if stage_root.exists():
         shutil.rmtree(stage_root)
     destination = path_under(stage_root, relative)
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(source, destination)
+    copy_staged_file(source, destination)
     progress(
         f"Staged Hero Demo localization for the {interface_language} interface."
     )
