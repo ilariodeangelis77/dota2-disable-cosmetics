@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
+using ValveKeyValue;
 using ValveResourceFormat.ResourceTypes;
-using ValveResourceFormat.Serialization.KeyValues;
 
 namespace Dota2CosmeticDisabler.ModelPatcher;
 
@@ -34,12 +34,12 @@ internal static partial class ModelBodygroupRestorer
             throw new ArgumentException("At least one bodygroup must be restored.");
         }
 
-        var meshGroups = model.Data.Properties.TryGetValue("m_meshGroups", out var groupsValue)
-            && groupsValue.Value is KVObject groupArray
+        var meshGroups = model.Data.TryGetValue("m_meshGroups", out var groupArray)
             && groupArray.IsArray
-            ? groupArray.Properties.Values
-                .Select(value => value.Value as string
-                    ?? throw new InvalidDataException("A model mesh-group name is malformed."))
+            ? groupArray.Values
+                .Select(value => value.ValueType == KVValueType.String
+                    ? (string)value
+                    : throw new InvalidDataException("A model mesh-group name is malformed."))
                 .ToArray()
             : [];
         if (meshGroups.Length > 64)
@@ -103,16 +103,16 @@ internal static partial class ModelBodygroupRestorer
             return new BodygroupRestoreResult(restored, missing, changedMeshes);
         }
 
-        if (!model.Data.Properties.TryGetValue("m_refMeshGroupMasks", out var masksValue)
-            || masksValue.Value is not KVObject masks
+        if (!model.Data.TryGetValue("m_refMeshGroupMasks", out var masks)
             || !masks.IsArray)
         {
             throw new InvalidDataException("The model has no per-mesh mesh-group masks.");
         }
-        foreach (var key in masks.Properties.Keys.ToArray())
+        var maskEntries = masks.AsArraySpan();
+        for (var index = 0; index < maskEntries.Length; index++)
         {
-            var entry = masks.Properties[key];
-            var original = ToMask(entry.Value);
+            var entry = maskEntries[index];
+            var original = ToMask(entry);
             var updated = original;
             foreach (var (defaultBit, alternateBits) in plans)
             {
@@ -124,47 +124,42 @@ internal static partial class ModelBodygroupRestorer
             {
                 continue;
             }
-            masks.Properties[key] = entry.Value switch
+            var replacement = entry.ValueType switch
             {
-                ulong => new KVValue(entry.Type, entry.Flag, updated),
-                long => new KVValue(entry.Type, entry.Flag, unchecked((long)updated)),
-                uint when updated <= uint.MaxValue => new KVValue(
-                    entry.Type,
-                    entry.Flag,
-                    (uint)updated),
-                int when unchecked((long)updated) is >= int.MinValue and <= int.MaxValue =>
-                    new KVValue(entry.Type, entry.Flag, unchecked((int)(long)updated)),
+                KVValueType.UInt64 => new KVObject(updated),
+                KVValueType.Int64 => new KVObject(unchecked((long)updated)),
+                KVValueType.UInt32 when updated <= uint.MaxValue => new KVObject((uint)updated),
+                KVValueType.Int32
+                    when unchecked((long)updated) is >= int.MinValue and <= int.MaxValue =>
+                    new KVObject(unchecked((int)(long)updated)),
                 _ => throw new InvalidDataException(
-                    $"Mesh-group masks use an unsupported value type: {entry.Type}."),
+                    $"Mesh-group masks use an unsupported value type: {entry.ValueType}."),
             };
+            replacement.Flag = entry.Flag;
+            maskEntries[index] = replacement;
             changedMeshes++;
         }
         return new BodygroupRestoreResult(restored, missing, changedMeshes);
     }
 
     public static ulong[] ReadMeshGroupMasks(Model model) =>
-        model.Data.Properties.TryGetValue("m_refMeshGroupMasks", out var masksValue)
-            && masksValue.Value is KVObject masks
+        model.Data.TryGetValue("m_refMeshGroupMasks", out var masks)
             && masks.IsArray
-            ? masks.Properties.Values
-                .Select(value => ToMask(value.Value))
-                .ToArray()
+            ? masks.Values.Select(ToMask).ToArray()
             : [];
 
     // Masks are bit sets. Signed storage is sign-extended so that -1 means
     // "every group" whatever width the compiler or KV3 writer chose.
-    private static ulong ToMask(object? value) => value switch
+    private static ulong ToMask(KVObject value) => value.ValueType switch
     {
-        ulong unsigned => unsigned,
-        long signed => unchecked((ulong)signed),
-        uint unsigned => unsigned,
-        int signed => unchecked((ulong)(long)signed),
-        ushort unsigned => unsigned,
-        short signed => unchecked((ulong)(long)signed),
-        byte unsigned => unsigned,
-        sbyte signed => unchecked((ulong)(long)signed),
+        KVValueType.UInt64 => (ulong)value,
+        KVValueType.Int64 => unchecked((ulong)(long)value),
+        KVValueType.UInt32 => (uint)value,
+        KVValueType.Int32 => unchecked((ulong)(long)(int)value),
+        KVValueType.UInt16 => (ushort)value,
+        KVValueType.Int16 => unchecked((ulong)(long)(short)value),
         _ => throw new InvalidDataException(
-            $"A mesh-group mask has an unsupported value: {value?.GetType().Name ?? "null"}."),
+            $"A mesh-group mask has an unsupported value type: {value.ValueType}."),
     };
 
     [GeneratedRegex(

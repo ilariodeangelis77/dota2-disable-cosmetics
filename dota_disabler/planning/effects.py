@@ -136,9 +136,11 @@ def process_item_effects(
     ):
         return
 
+    # A reviewed Persona default hook is its own slot default, so its created
+    # effects have no normal counterpart to restore and are hidden instead.
     defaults_for_created_particles = (
         context.default_created_particles.get((state.hero, state.slot), [])
-        if state.hero and state.slot
+        if state.hero and state.slot and not state.is_base
         else []
     )
     suppressed_default_particles = [

@@ -218,10 +218,14 @@ class PlanningContext:
             )
             for visual in item.visuals:
                 for field in ("asset", "modifier"):
-                    if (
-                        reviewed_persona_particles
-                        and field == "modifier"
-                        and visual.get("type") in PARTICLE_REPLACEMENT_TYPES
+                    if reviewed_persona_particles and (
+                        (
+                            field == "modifier"
+                            and visual.get("type") in PARTICLE_REPLACEMENT_TYPES
+                        )
+                        # A reviewed Persona hook's own created effects belong
+                        # to the Persona, not to the normal hero.
+                        or visual.get("type") == "particle_create"
                     ):
                         continue
                     resource = visual.get(field, "")
@@ -399,9 +403,18 @@ class PlanningContext:
             if item.hero
             and item_attr(item, self.prefabs, "baseitem") == "1"
             and any(
-                visual.get("type") in PARTICLE_REPLACEMENT_TYPES
-                and looks_like_particle(visual.get("asset", ""))
-                and looks_like_particle(visual.get("modifier", ""))
+                (
+                    visual.get("type") in PARTICLE_REPLACEMENT_TYPES
+                    and looks_like_particle(visual.get("asset", ""))
+                    and looks_like_particle(visual.get("modifier", ""))
+                )
+                or (
+                    visual.get("type") == "particle_create"
+                    and (
+                        looks_like_particle(visual.get("modifier", ""))
+                        or looks_like_particle(visual.get("asset", ""))
+                    )
+                )
                 for visual in item.visuals
             )
         }
@@ -545,7 +558,7 @@ class PlanningContext:
                         "fallback_slot": None,
                         "reason": (
                             "reviewed Persona base particle slot has no current "
-                            "particle-replacement rule"
+                            "particle rule"
                         ),
                     }
                 )

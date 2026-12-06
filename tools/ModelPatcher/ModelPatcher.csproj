@@ -6,12 +6,12 @@
     <Nullable>enable</Nullable>
     <AssemblyName>Dota2ModelSkinPatcher</AssemblyName>
     <RootNamespace>Dota2CosmeticDisabler.ModelPatcher</RootNamespace>
-    <Version>0.9.4</Version>
+    <Version>0.9.5-rc.1</Version>
     <DebugType>embedded</DebugType>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ValveResourceFormat" Version="15.0.4937" />
+    <PackageReference Include="ValveResourceFormat" Version="20.1.7467" />
   </ItemGroup>
 </Project>

@@ -2,14 +2,13 @@ using System.Text;
 using System.Text.RegularExpressions;
 using ValveResourceFormat;
 using ValveResourceFormat.ResourceTypes;
-using ValveResourceFormat.Serialization.KeyValues;
-using KVValueType = ValveKeyValue.KVValueType;
+using ValveKeyValue;
 
 namespace Dota2CosmeticDisabler.ModelPatcher;
 
 internal static partial class Program
 {
-    private const string Version = "0.9.4";
+    private const string Version = "0.9.5-rc.1";
 
     public static int Main(string[] args)
     {
@@ -18,7 +17,7 @@ internal static partial class Program
             if (args.Length == 1 && args[0] == "--version")
             {
                 Console.WriteLine(
-                    $"Dota2ModelSkinPatcher {Version} (ValveResourceFormat 15.0.4937)");
+                    $"Dota2ModelSkinPatcher {Version} (ValveResourceFormat 20.1.7467)");
                 return 0;
             }
             if (args.Length > 0 && args[0] == "patch")
@@ -354,17 +353,17 @@ internal static partial class Program
 
     private static KVObject GetOrCreateMaterialGroups(Model model)
     {
-        if (model.Data.Properties.TryGetValue("m_materialGroups", out var value))
+        if (model.Data.TryGetValue("m_materialGroups", out var existing))
         {
-            if (value.Value is not KVObject existing || !existing.IsArray)
+            if (!existing.IsArray)
             {
                 throw new InvalidDataException("The model material-group field is malformed.");
             }
             return existing;
         }
 
-        var created = new KVObject(null, isArray: true);
-        model.Data.AddProperty("m_materialGroups", new KVValue(created));
+        var created = KVObject.Array();
+        model.Data.Add("m_materialGroups", created);
         return created;
     }
 
@@ -377,8 +376,9 @@ internal static partial class Program
         KVObject baseGroup;
         if (groups.Count > 0)
         {
-            baseGroup = groups[0].Value as KVObject
-                ?? throw new InvalidDataException("The base material group is malformed.");
+            baseGroup = groups[0].IsCollection
+                ? groups[0]
+                : throw new InvalidDataException("The base material group is malformed.");
         }
         else
         {
@@ -393,41 +393,40 @@ internal static partial class Program
                     "The model has no explicit group table or base material references.");
             }
             baseGroup = CreateMaterialGroup("0", materialPaths);
-            groups.AddProperty(null, new KVValue(baseGroup));
+            groups.Add(baseGroup);
         }
 
         while (groups.Count < requiredGroups)
         {
-            groups.AddProperty(
-                null,
-                new KVValue(CloneMaterialGroup(baseGroup, groups.Count.ToString())));
+            groups.Add(CloneMaterialGroup(baseGroup, groups.Count.ToString()));
         }
     }
 
     private static KVObject CreateMaterialGroup(string name, IEnumerable<string> materialPaths)
     {
-        var materials = new KVObject(null, isArray: true);
+        var materials = KVObject.Array();
         foreach (var materialPath in materialPaths)
         {
-            materials.AddProperty(
-                null,
-                new KVValue(KVValueType.String, KVFlag.Resource, materialPath));
+            materials.Add(new KVObject(materialPath) { Flag = KVFlag.Resource });
         }
-        return new KVObject(null, ("m_name", name), ("m_materials", materials));
+        var group = KVObject.Collection();
+        group.Add("m_name", new KVObject(name));
+        group.Add("m_materials", materials);
+        return group;
     }
 
     private static KVObject CloneMaterialGroup(KVObject source, string name)
     {
-        var clone = new KVObject(null);
-        foreach (var property in source.Properties)
+        var clone = KVObject.Collection();
+        foreach (var property in source.Children)
         {
-            clone.AddProperty(property.Key, property.Value);
+            clone.Add(property.Key, property.Value);
         }
-        if (!clone.Properties.ContainsKey("m_name"))
+        if (!clone.ContainsKey("m_name"))
         {
             throw new InvalidDataException("The base material group has no name.");
         }
-        clone.Properties["m_name"] = new KVValue(name);
+        clone["m_name"] = new KVObject(name) { Flag = source["m_name"].Flag };
         return clone;
     }
 

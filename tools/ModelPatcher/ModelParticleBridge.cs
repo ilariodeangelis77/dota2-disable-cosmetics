@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 using System.Text.RegularExpressions;
+using ValveKeyValue;
 using ValveResourceFormat;
 using ValveResourceFormat.Blocks;
 using ValveResourceFormat.ResourceTypes;
@@ -45,14 +46,14 @@ internal static class ModelParticleBridge
         var templateReferences = RequireReferences(templateResource, "template");
 
         var inputTextProperty = RequireKeyValueText(model, "input");
-        if (!string.IsNullOrWhiteSpace((string?)inputTextProperty.Value))
+        if (!string.IsNullOrWhiteSpace((string)inputTextProperty))
         {
             throw new InvalidDataException(
                 "The input model already has model key-value configuration.");
         }
 
         var templateTextProperty = RequireKeyValueText(templateModel, "template");
-        var templateText = (string?)templateTextProperty.Value ?? string.Empty;
+        var templateText = (string)templateTextProperty;
         var particleMatches = Regex.Matches(
             templateText,
             "resource:\\s*\\\"(?<path>particles[/a-zA-Z0-9_.-]+\\.vpcf)\\\"",
@@ -91,10 +92,10 @@ internal static class ModelParticleBridge
             StringComparison.Ordinal);
         var inputModelInfo = model.Data.GetSubCollection("m_modelInfo")
             ?? throw new InvalidDataException("The input model has no model-info object.");
-        inputModelInfo.Properties["m_keyValueText"] = new KVValue(
-            inputTextProperty.Type,
-            inputTextProperty.Flag,
-            privateText);
+        inputModelInfo["m_keyValueText"] = new KVObject(privateText)
+        {
+            Flag = inputTextProperty.Flag,
+        };
 
         var outputReferences = CloneReferencesWithParticle(references, privateParticle);
         var outputDirectory = Path.GetDirectoryName(outputPath)
@@ -152,12 +153,12 @@ internal static class ModelParticleBridge
         return matches[0];
     }
 
-    private static KVValue RequireKeyValueText(Model model, string label)
+    private static KVObject RequireKeyValueText(Model model, string label)
     {
         var modelInfo = model.Data.GetSubCollection("m_modelInfo")
             ?? throw new InvalidDataException($"The {label} model has no model-info object.");
-        if (!modelInfo.Properties.TryGetValue("m_keyValueText", out var value)
-            || value.Value is not string)
+        if (!modelInfo.TryGetValue("m_keyValueText", out var value)
+            || value.ValueType != KVValueType.String)
         {
             throw new InvalidDataException(
                 $"The {label} model has no string model key-value field.");
@@ -210,7 +211,7 @@ internal static class ModelParticleBridge
         }
         byId[id] = particle;
 
-        var result = new ResourceExtRefList();
+        var result = new ResourceExtRefList { Resource = input.Resource };
         foreach (var pair in byId.OrderBy(pair => pair.Key))
         {
             result.ResourceRefInfoList.Add(new ResourceExtRefList.ResourceReferenceInfo
@@ -369,7 +370,7 @@ internal static class ModelParticleBridge
         byte[] originalBytes,
         string outputPath,
         string expectedKeyValueText,
-        KVValue originalKeyValueText,
+        KVObject originalKeyValueText,
         ResourceExtRefList expectedReferences)
     {
         var outputBytes = File.ReadAllBytes(outputPath);
@@ -381,7 +382,7 @@ internal static class ModelParticleBridge
         var outputReferences = RequireReferences(output, "output");
         var outputText = RequireKeyValueText(outputModel, "output");
         if (!string.Equals(
-                (string?)outputText.Value,
+                (string)outputText,
                 expectedKeyValueText,
                 StringComparison.Ordinal))
         {
@@ -444,23 +445,16 @@ internal static class ModelParticleBridge
         var sourceModel = RequireModel(source, "source verification");
         var outputModelInfo = outputModel.Data.GetSubCollection("m_modelInfo")
             ?? throw new InvalidDataException("The output model has no model-info object.");
-        outputModelInfo.Properties["m_keyValueText"] = new KVValue(
-            originalKeyValueText.Type,
-            originalKeyValueText.Flag,
-            (string)originalKeyValueText.Value!);
-        if (!SerializeKeyValues(sourceModel.Data).Equals(
-                SerializeKeyValues(outputModel.Data),
+        outputModelInfo["m_keyValueText"] = new KVObject((string)originalKeyValueText)
+        {
+            Flag = originalKeyValueText.Flag,
+        };
+        if (!KeyValuesDump.Write(sourceModel.Data).Equals(
+                KeyValuesDump.Write(outputModel.Data),
                 StringComparison.Ordinal))
         {
             throw new InvalidDataException(
                 "The particle-bridge output changed unrelated model data.");
         }
-    }
-
-    private static string SerializeKeyValues(KVObject data)
-    {
-        using var writer = new IndentedTextWriter();
-        data.Serialize(writer);
-        return writer.ToString();
     }
 }

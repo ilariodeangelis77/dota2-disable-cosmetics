@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ilariodeangelis77/dota2-disable-cosmetics/releases"><img alt="Version 0.9.5" src="https://img.shields.io/badge/version-0.9.5-E85D4A?style=flat-square" /></a>
+  <a href="https://github.com/ilariodeangelis77/dota2-disable-cosmetics/releases"><img alt="Version 0.9.5-rc.1" src="https://img.shields.io/badge/version-0.9.5--rc.1-E85D4A?style=flat-square" /></a>
   <img alt="Windows, Linux, and macOS" src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-4B8BBE?style=flat-square" />
   <a href="https://github.com/ilariodeangelis77/dota2-disable-cosmetics/actions/workflows/build-releases.yml"><img alt="Build status" src="https://img.shields.io/github/actions/workflow/status/ilariodeangelis77/dota2-disable-cosmetics/build-releases.yml?branch=main&amp;style=flat-square&amp;logo=githubactions&amp;logoColor=white&amp;label=build" /></a>
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/github/license/ilariodeangelis77/dota2-disable-cosmetics?style=flat-square&amp;color=2EA043" /></a>
@@ -148,6 +148,12 @@ can replace it. When every cosmetic hiding that part is replaced, the generated 
 copy of the hero model whose hidden part still renders the default, and the cosmetic slot keeps its
 own default wearable. This applies to sets such as Oracle's Clairvoyant Configuration, where the
 cosmetic hides the hero's body and head.
+
+Reviewed Personas, including every Automaton from the 2026 Dark Carnival release, restore each
+normal default wearable and the default summons, wards, and effects. A Persona's own default parts
+are replaced too, so no Persona piece is left floating on the restored hero. When a Persona has
+fewer slots than the hero has wearables, the defaults for that slot are combined into one model
+that follows the hero's skeleton.
 
 Mappings are derived from schema behavior rather than cosmetic names. An Arcana part may therefore
 belong to **Wearables and attachments**, while a transformation and its related attachments remain
@@ -322,8 +328,9 @@ not available.
 3. Only required resources and localization compatibility files for Dota's Steam-selected
    interface language are extracted.
 4. Skin-sensitive model copies receive duplicate base-material groups when a selected style index
-   would otherwise render an error material. Reviewed model-less wearable proxies can use composed
-   compatible defaults. Reviewed particle-bodied heroes can receive a private default-particle
+   would otherwise render an error material. Reviewed model-less wearable proxies and Persona slots
+   that stand in for several normal wearables use composed compatible defaults, joined bone by bone
+   on the hero's skeleton. Reviewed particle-bodied heroes can receive a private default-particle
    configuration without copying cosmetic model payloads. Hero models whose parts are hidden by
    replaced cosmetics receive mesh-group masks that render the default part for every bodygroup
    choice. Original mesh and vertex-buffer blocks remain byte-identical.
@@ -334,7 +341,7 @@ not available.
 
 The VPK helper uses
 [ValvePak 4.0.0.142](https://github.com/ValveResourceFormat/ValvePak). The model helper uses
-[ValveResourceFormat 15.0.4937](https://github.com/ValveResourceFormat/ValveResourceFormat).
+[ValveResourceFormat 20.1.7467](https://github.com/ValveResourceFormat/ValveResourceFormat).
 Both are bundled under the MIT License; see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
@@ -349,16 +356,18 @@ Every release is checked at three levels:
 3. **In-game checks** confirm representative heroes, effects, and reviewed Persona bridges in the
    Armory, Demo Hero, or a custom lobby.
 
-The latest full audit against Dota Steam build `26632873` on 2026-11-16 packed, reopened, and
-CRC-validated **16,856 generated resources** with no missing final sources, including 30 hero
-models whose cosmetic-hidden parts are restored. A live rebuild also validated the localization
-catalogs in the same archive. Manual feedback confirmed that many recent skins were restored
-successfully; a broader individual Arcana and Persona visual pass remains pending.
+The latest full build against Dota Steam build `27160998` on 2026-12-06 packed, reopened, and
+CRC-validated **17,013 generated resources** with no missing final sources. It includes 37 hero
+models whose cosmetic-hidden parts are restored, 17 reviewed Persona profiles with every profiled
+slot resolved, and 14 composed Persona and proxy models. Manual feedback confirmed that many recent
+skins were restored successfully; a broader individual Arcana and Persona visual pass remains
+pending.
 
-Recent live checks include Oracle's Clairvoyant Configuration from the 2026 Halloween release,
+Recent live checks include the Lich, Lifestealer, Pugna, Sven, and Tidehunter Automatons from the
+2026 Dark Carnival release, Oracle's Clairvoyant Configuration from the 2026 Halloween release,
 Crystal Maiden, Mirana, Anti-Mage, Invoker, and the Morphling, Oracle, Axe, Legion Commander, and
-Bristleback Automatons. Dota updates can change resources or rendering
-behavior, so verify a new build before using it in normal play.
+Bristleback Automatons. Dota updates can change resources or rendering behavior, so verify a new
+build before using it in normal play.
 
 ## Development
 

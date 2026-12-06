@@ -79,7 +79,9 @@ class PublicFacadeContractTests(unittest.TestCase):
     def test_readme_and_translation_metadata_match_application_version(self):
         readme = (PROJECT_ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn(f'alt="Version {legacy.VERSION}"', readme)
-        self.assertIn(f"badge/version-{legacy.VERSION}-", readme)
+        # Shields.io static badges escape a literal dash as "--".
+        badge_version = legacy.VERSION.replace("-", "--")
+        self.assertIn(f"badge/version-{badge_version}-", readme)
         locales = PROJECT_ROOT / "dota_disabler/locales"
         project_version = f"Dota 2 Cosmetic Disabler {legacy.VERSION}"
         for path in [locales / "ui.pot", *locales.rglob("ui.po")]:

@@ -16,7 +16,7 @@ from .paths import runtime_asset_root, source_root
 from .vpk import run
 
 
-MODEL_PATCHER_VERSION = "0.9.4"
+MODEL_PATCHER_VERSION = "0.9.5-rc.1"
 MODEL_COMPOSITION_MODES = frozenset(
     {"shared-root", "skeleton-overlay", "skeleton-union"}
 )

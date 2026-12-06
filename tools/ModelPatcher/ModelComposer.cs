@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 using System.Text;
+using ValveKeyValue;
 using ValveResourceFormat;
 using ValveResourceFormat.Blocks;
 using ValveResourceFormat.ResourceTypes;
@@ -68,12 +69,16 @@ internal static class ModelComposer
         string outputPath,
         ModelCompositionMode mode)
     {
+        // Only a shared-root composition attaches at the primary root. Unions
+        // and overlays attach at named bones, so a primary may carry extra
+        // roots, such as a detached chain bone beside the main hierarchy.
         using var primary = ModelInput.Open(
             primaryPath,
             "primary",
             allowExternalRemapping: mode != ModelCompositionMode.SharedRoot,
             allowPrimaryPayload: true,
-            allowDiscardedMaterialGroups: true);
+            allowDiscardedMaterialGroups: true,
+            requireSingleRoot: mode == ModelCompositionMode.SharedRoot);
         using var secondary = ModelInput.Open(
             secondaryPath,
             "secondary",
@@ -175,8 +180,8 @@ internal static class ModelComposer
             throw new InvalidDataException(
                 "The models use different compiled-resource versions.");
         }
-        if (!WriteKeyValues(primary.Model.Data.GetSubCollection("m_modelInfo")).Equals(
-                WriteKeyValues(secondary.Model.Data.GetSubCollection("m_modelInfo")),
+        if (!KeyValuesDump.Write(primary.Model.Data.GetSubCollection("m_modelInfo")).Equals(
+                KeyValuesDump.Write(secondary.Model.Data.GetSubCollection("m_modelInfo")),
                 StringComparison.Ordinal))
         {
             throw new InvalidDataException("The models have incompatible model-info metadata.");
@@ -333,13 +338,14 @@ internal static class ModelComposer
         var sharedNames = primary.BoneNames
             .Where(secondaryIndexes.ContainsKey)
             .ToArray();
-        if (sharedNames.Length == 0
-            || secondary.RootBoneIndexes.Any(
-                index => secondary.RequiredBoneNames.Contains(secondary.BoneNames[index])
-                    && !primaryIndexes.ContainsKey(secondary.BoneNames[index])))
+        // Wearables follow the hero skeleton by bone name, so a secondary root
+        // the primary lacks simply becomes another root of the union, as it
+        // was in the secondary itself. At least one bone must still be shared
+        // so the pieces belong to the same hero skeleton.
+        if (sharedNames.Length == 0)
         {
             throw new InvalidDataException(
-                "A skeleton union must attach at shared secondary root bones.");
+                "A skeleton union must share at least one bone.");
         }
 
         var primaryTransforms = BuildWorldBoneTransforms(primary);
@@ -380,7 +386,7 @@ internal static class ModelComposer
             var localPosition = ReadVector3(positions[index], "bone position");
             var localRotation = ReadQuaternion(rotations[index], "bone rotation");
             var localScale = Convert.ToSingle(
-                scales[index].Value,
+                scales[index],
                 CultureInfo.InvariantCulture);
             var parent = parents[index];
             if (parent < 0)
@@ -403,7 +409,7 @@ internal static class ModelComposer
         return result;
     }
 
-    private static Vector3 ReadVector3(KVValue value, string label)
+    private static Vector3 ReadVector3(KVObject value, string label)
     {
         var components = DoubleValues(RequireObject(value, label));
         if (components.Length != 3)
@@ -416,7 +422,7 @@ internal static class ModelComposer
             (float)components[2]);
     }
 
-    private static Quaternion ReadQuaternion(KVValue value, string label)
+    private static Quaternion ReadQuaternion(KVObject value, string label)
     {
         var components = DoubleValues(RequireObject(value, label));
         if (components.Length != 4)
@@ -452,10 +458,10 @@ internal static class ModelComposer
             0.001,
             "root rotations");
         var primaryScale = Convert.ToDouble(
-            GetArray(primarySkeleton, "m_boneScaleParent")[primary.RootBoneIndex].Value,
+            GetArray(primarySkeleton, "m_boneScaleParent")[primary.RootBoneIndex],
             CultureInfo.InvariantCulture);
         var secondaryScale = Convert.ToDouble(
-            GetArray(secondarySkeleton, "m_boneScaleParent")[secondary.RootBoneIndex].Value,
+            GetArray(secondarySkeleton, "m_boneScaleParent")[secondary.RootBoneIndex],
             CultureInfo.InvariantCulture);
         if (Math.Abs(primaryScale - secondaryScale) > 0.001)
         {
@@ -479,7 +485,7 @@ internal static class ModelComposer
 
         for (var secondaryIndex = 0; secondaryIndex < secondaryNames.Count; secondaryIndex++)
         {
-            var name = (string)secondaryNames[secondaryIndex].Value!;
+            var name = (string)secondaryNames[secondaryIndex];
             if (nameToIndex.TryGetValue(name, out var existingIndex))
             {
                 secondaryToCombined[secondaryIndex] = existingIndex;
@@ -496,16 +502,19 @@ internal static class ModelComposer
                 if (key == "m_nParent")
                 {
                     var originalParent = Convert.ToInt32(
-                        value.Value,
+                        value,
                         CultureInfo.InvariantCulture);
-                    if (originalParent < 0 || originalParent >= secondaryIndex)
+                    if (originalParent >= secondaryIndex)
                     {
                         throw new InvalidDataException(
                             $"Secondary bone {name} does not follow parent-before-child order.");
                     }
-                    value = new KVValue(secondaryToCombined[originalParent]);
+                    // An unshared secondary root stays a root of the union.
+                    value = originalParent < 0
+                        ? new KVObject(-1)
+                        : new KVObject(secondaryToCombined[originalParent]);
                 }
-                destination.AddProperty(null, value);
+                destination.Add(value);
             }
         }
         return secondaryToCombined;
@@ -527,9 +536,9 @@ internal static class ModelComposer
         var primaryRemapping = GetArray(primary.Model.Data, "m_remappingTable");
         var remappingOffset = primaryRemapping.Count;
         var remappedBoneReferences = 0;
-        foreach (var value in GetArray(secondary.Model.Data, "m_remappingTable").Properties.Values)
+        foreach (var value in GetArray(secondary.Model.Data, "m_remappingTable").Values)
         {
-            var secondaryBone = Convert.ToInt32(value.Value, CultureInfo.InvariantCulture);
+            var secondaryBone = Convert.ToInt32(value, CultureInfo.InvariantCulture);
             var combinedBone = secondaryBone >= 0
                 && secondaryBone < secondaryToCombined.Length
                 ? secondaryToCombined[secondaryBone]
@@ -541,20 +550,17 @@ internal static class ModelComposer
             {
                 remappedBoneReferences++;
             }
-            primaryRemapping.AddProperty(
-                null,
-                new KVValue(combinedBone));
+            primaryRemapping.Add(new KVObject(combinedBone));
         }
         var primaryStarts = GetArray(primary.Model.Data, "m_remappingTableStarts");
         foreach (var value in GetArray(
             secondary.Model.Data,
-            "m_remappingTableStarts").Properties.Values)
+            "m_remappingTableStarts").Values)
         {
-            primaryStarts.AddProperty(
-                null,
-                new KVValue(
+            primaryStarts.Add(
+                new KVObject(
                     checked(remappingOffset
-                        + Convert.ToInt32(value.Value, CultureInfo.InvariantCulture))));
+                        + Convert.ToInt32(value, CultureInfo.InvariantCulture))));
         }
         return remappedBoneReferences;
     }
@@ -570,9 +576,9 @@ internal static class ModelComposer
         {
             var definition = CloneObject(
                 RequireObject(source[index], "secondary embedded mesh"));
-            definition.Properties["mesh_index"] = new KVValue(destination.Count);
+            definition["mesh_index"] = new KVObject(destination.Count);
             RemapMeshBlocks(definition, secondaryBlockMap);
-            destination.AddProperty(null, new KVValue(definition));
+            destination.Add(definition);
         }
         SumInteger(primary.Control.Data, secondary.Control.Data, "pool_size_hint_mesh");
         SumInteger(primary.Control.Data, secondary.Control.Data, "pool_size_hint");
@@ -603,7 +609,7 @@ internal static class ModelComposer
             byName[reference.Name] = reference.Id;
         }
 
-        var result = new ResourceExtRefList();
+        var result = new ResourceExtRefList { Resource = primary.Resource };
         foreach (var pair in byId.OrderBy(pair => pair.Key))
         {
             result.ResourceRefInfoList.Add(new ResourceExtRefList.ResourceReferenceInfo
@@ -651,7 +657,8 @@ internal static class ModelComposer
             outputPath,
             "composed output",
             allowExternalRemapping: mode != ModelCompositionMode.SharedRoot,
-            allowPrimaryPayload: true);
+            allowPrimaryPayload: true,
+            requireSingleRoot: mode == ModelCompositionMode.SharedRoot);
         if (output.Resource.HeaderVersion != primary.Resource.HeaderVersion
             || output.Resource.Version != primary.Resource.Version)
         {
@@ -755,7 +762,7 @@ internal static class ModelComposer
             }
             if (outputIndex != sourceIndex)
             {
-                definition.Properties[key] = new KVValue(outputIndex);
+                definition[key] = new KVObject(outputIndex);
             }
         }
     }
@@ -806,8 +813,8 @@ internal static class ModelComposer
         destination.Write(source, checked((int)block.Offset), checked((int)block.Size));
 
     private static void CompareVector(
-        KVValue primaryValue,
-        KVValue secondaryValue,
+        KVObject primaryValue,
+        KVObject secondaryValue,
         double tolerance,
         string label)
     {
@@ -821,56 +828,52 @@ internal static class ModelComposer
     }
 
     private static KVObject GetArray(KVObject owner, string key) =>
-        owner.Properties.TryGetValue(key, out var value)
-            && value.Value is KVObject array
-            && array.IsArray
+        owner.TryGetValue(key, out var array) && array.IsArray
             ? array
             : throw new InvalidDataException($"Expected array property {key}.");
 
-    private static KVObject RequireObject(KVValue value, string label) =>
-        value.Value as KVObject
-            ?? throw new InvalidDataException($"Expected object for {label}.");
+    private static KVObject RequireObject(KVObject value, string label) =>
+        value.IsCollection || value.IsArray
+            ? value
+            : throw new InvalidDataException($"Expected object for {label}.");
 
     private static KVObject CloneObject(KVObject source)
     {
-        var clone = new KVObject(null);
-        foreach (var property in source.Properties)
+        var clone = KVObject.Collection();
+        foreach (var property in source.Children)
         {
-            clone.AddProperty(property.Key, property.Value);
+            clone.Add(property.Key, property.Value);
         }
         return clone;
     }
 
-    private static string WriteKeyValues(KVObject data)
-    {
-        using var writer = new IndentedTextWriter();
-        data.Serialize(writer);
-        return writer.ToString();
-    }
-
     private static string[] StringValues(KVObject array) =>
-        array.Properties.Values.Select(value => (string)value.Value!).ToArray();
+        array.Values
+            .Select(value => value.ValueType == KVValueType.String
+                ? (string)value
+                : throw new InvalidDataException("Expected a string array value."))
+            .ToArray();
 
     private static int[] IntValues(KVObject array) =>
-        array.Properties.Values
-            .Select(value => Convert.ToInt32(value.Value, CultureInfo.InvariantCulture))
+        array.Values
+            .Select(value => Convert.ToInt32(value, CultureInfo.InvariantCulture))
             .ToArray();
 
     private static float[] FloatValues(KVObject array) =>
-        array.Properties.Values
-            .Select(value => Convert.ToSingle(value.Value, CultureInfo.InvariantCulture))
+        array.Values
+            .Select(value => Convert.ToSingle(value, CultureInfo.InvariantCulture))
             .ToArray();
 
     private static double[] DoubleValues(KVObject array) =>
-        array.Properties.Values
-            .Select(value => Convert.ToDouble(value.Value, CultureInfo.InvariantCulture))
+        array.Values
+            .Select(value => Convert.ToDouble(value, CultureInfo.InvariantCulture))
             .ToArray();
 
     private static void AppendArray(KVObject destination, KVObject source)
     {
-        foreach (var value in source.Properties.Values)
+        foreach (var value in source.Values.ToArray())
         {
-            destination.AddProperty(null, value);
+            destination.Add(value);
         }
     }
 
@@ -879,7 +882,7 @@ internal static class ModelComposer
         var combined = checked(
             checked((int)primary.GetIntegerProperty(key))
             + checked((int)secondary.GetIntegerProperty(key)));
-        primary.Properties[key] = new KVValue(combined);
+        primary[key] = new KVObject(combined);
     }
 
     private sealed class ModelInput : IDisposable
@@ -932,7 +935,7 @@ internal static class ModelComposer
                     // compiled meshes' own normal material references and clear
                     // those alternatives so a composed default wearable cannot
                     // select a cosmetic material group from any source part.
-                    GetArray(model.Data, "m_materialGroups").Properties.Clear();
+                    GetArray(model.Data, "m_materialGroups").Clear();
                 }
                 var meshBlocks = allowPrimaryPayload
                     ? CollectPrimaryPayloadBlocks(
@@ -1160,10 +1163,12 @@ internal static class ModelComposer
             throw new InvalidDataException(
                 $"The {label} model has unsupported non-empty metadata: m_materialGroups.");
         }
-        foreach (var value in materialGroups.Properties.Values)
+        foreach (var value in materialGroups.Values)
         {
             var group = RequireObject(value, $"{label} material group");
-            if (string.IsNullOrWhiteSpace(group.GetProperty<string>("m_name"))
+            if (!group.TryGetValue("m_name", out var groupName)
+                || groupName.ValueType != KVValueType.String
+                || string.IsNullOrWhiteSpace((string)groupName)
                 || StringValues(GetArray(group, "m_materials"))
                     .Any(material => string.IsNullOrWhiteSpace(material)))
             {
@@ -1171,8 +1176,8 @@ internal static class ModelComposer
                     $"The {label} model has a malformed material group.");
             }
         }
-        if (!model.Data.Properties.TryGetValue("m_pModelConfigList", out var config)
-            || config.Value is not null)
+        if (!model.Data.TryGetValue("m_pModelConfigList", out var config)
+            || !config.IsNull)
         {
             throw new InvalidDataException(
                 $"The {label} model has an unsupported model configuration.");
@@ -1277,7 +1282,7 @@ internal static class ModelComposer
 
     private static void EnsureBoneScales(KVObject skeleton, int boneCount)
     {
-        if (skeleton.Properties.ContainsKey("m_boneScaleParent"))
+        if (skeleton.ContainsKey("m_boneScaleParent"))
         {
             return;
         }
@@ -1285,12 +1290,12 @@ internal static class ModelComposer
         // Source 2 omits this optional field when every local bone scale is
         // the schema default of 1. Materialize it before skeleton validation
         // and merging so later composition stages have a complete array.
-        var scales = new KVObject(null, isArray: true);
+        var scales = KVObject.Array();
         for (var index = 0; index < boneCount; index++)
         {
-            scales.AddProperty(null, new KVValue(1.0f));
+            scales.Add(new KVObject(1.0f));
         }
-        skeleton.AddProperty("m_boneScaleParent", new KVValue(scales));
+        skeleton.Add("m_boneScaleParent", scales);
     }
 
     private static List<Block> CollectPrimaryPayloadBlocks(
@@ -1321,7 +1326,7 @@ internal static class ModelComposer
         string label)
     {
         var indexes = new SortedSet<int>();
-        foreach (var value in definitions.Properties.Values)
+        foreach (var value in definitions.Values)
         {
             var definition = RequireObject(value, $"{label} embedded mesh");
             var dataIndex = checked((int)definition.GetIntegerProperty("data_block"));

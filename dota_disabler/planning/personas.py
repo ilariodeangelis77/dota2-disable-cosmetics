@@ -121,13 +121,14 @@ PERSONA_PROFILES = {
         ),
         PersonaProfile(
             hero="npc_dota_hero_bristleback",
-            # The Automaton has two wearable hooks. Keep the flail direct,
-            # then assemble the normal back, head, bracers, and necklace on
-            # the remaining hook. Its selector is non-base, so validate its
-            # body and particle rules against the exact current item ID.
+            # The Automaton has three wearable hooks. Keep the flail and head
+            # direct, then assemble the normal back, bracers, and necklace on
+            # the back hook. Its selector is non-base, so validate its body
+            # and particle rules against the exact current item ID.
             slot_fallbacks=(
                 ("weapon_persona_1", "weapon"),
                 ("back_persona_1", "back"),
+                ("head_persona_1", "head"),
             ),
             selector_item_id="36214",
             base_visual_slots=("persona_selector",),
@@ -136,12 +137,9 @@ PERSONA_PROFILES = {
                 PersonaSlotCompositionProfile(
                     slot="back_persona_1",
                     primary_fallback_slot="back",
-                    secondary_fallback_slot="head",
+                    secondary_fallback_slot="arms",
                     mode="skeleton-union",
-                    additional_fallbacks=(
-                        ("arms", "skeleton-union"),
-                        ("neck", "skeleton-union"),
-                    ),
+                    additional_fallbacks=(("neck", "skeleton-union"),),
                 ),
             ),
         ),
@@ -173,33 +171,34 @@ PERSONA_PROFILES = {
         ),
         PersonaProfile(
             hero="npc_dota_hero_legion_commander",
-            # The Automaton provides three hooks for Legion Commander's five
-            # normal visual pieces. Keep sword and banners direct, then build
-            # the helmet, shoulders, and bracers onto the remaining gear hook.
+            # The Automaton provides four hooks for Legion Commander's five
+            # normal visual pieces. Keep sword, banners, and helmet direct,
+            # then build the shoulders and bracers onto the gear hook.
             slot_fallbacks=(
                 ("weapon_persona_1", "weapon"),
                 ("back_persona_1", "back"),
                 ("misc_persona_1", "shoulder"),
+                ("head_persona_1", "head"),
             ),
             slot_compositions=(
                 PersonaSlotCompositionProfile(
                     slot="misc_persona_1",
                     primary_fallback_slot="shoulder",
-                    secondary_fallback_slot="head",
+                    secondary_fallback_slot="arms",
                     mode="skeleton-union",
-                    additional_fallbacks=(("arms", "skeleton-union"),),
                 ),
             ),
         ),
         PersonaProfile(
             hero="npc_dota_hero_oracle",
-            # The Automaton exposes two wearable hooks for Oracle's four
-            # normal pieces. Keep the weapon direct, then assemble the back,
-            # armor, and head on the remaining hook with reviewed skeleton
-            # unions that preserve the animated back model as the primary.
+            # The Automaton exposes three wearable hooks for Oracle's four
+            # normal pieces. Keep the weapon and head direct, then assemble
+            # the back and armor on the back hook with a reviewed skeleton
+            # union that preserves the animated back model as the primary.
             slot_fallbacks=(
                 ("weapon_persona_1", "weapon"),
                 ("back_persona_1", "back"),
+                ("head_persona_1", "head"),
             ),
             base_particle_slots=("weapon_persona_1",),
             slot_compositions=(
@@ -208,7 +207,115 @@ PERSONA_PROFILES = {
                     primary_fallback_slot="back",
                     secondary_fallback_slot="armor",
                     mode="skeleton-union",
-                    additional_fallbacks=(("head", "skeleton-union"),),
+                ),
+            ),
+        ),
+        PersonaProfile(
+            hero="npc_dota_hero_lich",
+            # The Automaton exposes four modeled hooks for Lich's four normal
+            # pieces; his normal head slot has no model. Keep the bracers and
+            # neck rock on their counterparts and carry the horns and dress on
+            # the gear and weapon hooks. Its default hooks also restyle Chain
+            # Frost, Sinister Gaze, and Frost Nova and add a hand orb.
+            slot_fallbacks=(
+                ("arms_persona_1", "arms"),
+                ("neck_persona_1", "neck"),
+                ("misc_persona_1", "back"),
+                ("weapon_persona_1", "belt"),
+            ),
+            base_particle_slots=(
+                "arms_persona_1",
+                "head_persona_1",
+                "neck_persona_1",
+                "weapon_persona_1",
+            ),
+        ),
+        PersonaProfile(
+            hero="npc_dota_hero_life_stealer",
+            # The Automaton exposes two modeled hooks for Lifestealer's two
+            # normal pieces. Carry the chains on the claws hook and the
+            # loincloth on the back hook. Its default hooks also restyle Open
+            # Wounds, Rage, and Infest.
+            slot_fallbacks=(
+                ("arms_persona_1", "arms"),
+                ("back_persona_1", "belt"),
+            ),
+            base_particle_slots=(
+                "arms_persona_1",
+                "back_persona_1",
+                "head_persona_1",
+            ),
+        ),
+        PersonaProfile(
+            hero="npc_dota_hero_pugna",
+            # The Automaton exposes four modeled hooks for Pugna's six normal
+            # pieces. Keep bracers, head, and weapon direct, then assemble the
+            # cape, shoulder, and belt on the gear hook. Its default hooks also
+            # restyle Life Drain and Nether Blast, add claw effects, and swap
+            # the Nether Ward model.
+            slot_fallbacks=(
+                ("arms_persona_1", "arms"),
+                ("head_persona_1", "head"),
+                ("weapon_persona_1", "weapon"),
+                ("misc_persona_1", "back"),
+            ),
+            base_visual_slots=("ability3_persona_1",),
+            base_particle_slots=(
+                "arms_persona_1",
+                "head_persona_1",
+                "weapon_persona_1",
+            ),
+            slot_compositions=(
+                PersonaSlotCompositionProfile(
+                    slot="misc_persona_1",
+                    primary_fallback_slot="back",
+                    secondary_fallback_slot="shoulder",
+                    mode="skeleton-union",
+                    additional_fallbacks=(("belt", "skeleton-union"),),
+                ),
+            ),
+        ),
+        PersonaProfile(
+            hero="npc_dota_hero_sven",
+            # The Automaton exposes five modeled hooks for Sven's five normal
+            # pieces. Keep mask, belt, shoulders, and sword on their
+            # counterparts and carry the gauntlet on the back hook. Its
+            # default hooks also restyle Great Cleave and God's Strength.
+            slot_fallbacks=(
+                ("head_persona_1", "head"),
+                ("belt_persona_1", "belt"),
+                ("shoulder_persona_1", "shoulder"),
+                ("weapon_persona_1", "weapon"),
+                ("back_persona_1", "arms"),
+            ),
+            base_particle_slots=("head_persona_1", "weapon_persona_1"),
+        ),
+        PersonaProfile(
+            hero="npc_dota_hero_tidehunter",
+            # The Automaton exposes two modeled hooks for Tidehunter's four
+            # normal pieces. Keep the anchor direct, then assemble the fish,
+            # belt, and bracers on the back hook. The fish is the primary so
+            # its own swimming animation and bind pose survive; the belt and
+            # bracers add their detached chain root beside it. Its weapon hook
+            # also swaps the Anchor Smash chain unit and adds an ambient key
+            # effect, and its default hooks restyle Ravage and Gush.
+            slot_fallbacks=(
+                ("weapon_persona_1", "weapon"),
+                ("back_persona_1", "offhand_weapon"),
+            ),
+            base_visual_slots=("weapon_persona_1",),
+            base_particle_slots=(
+                "back_persona_1",
+                "head_persona_1",
+                "weapon_persona_1",
+            ),
+            slot_compositions=(
+                PersonaSlotCompositionProfile(
+                    slot="back_persona_1",
+                    primary_fallback_slot="offhand_weapon",
+                    secondary_fallback_slot="belt",
+                    mode="skeleton-union",
+                    additional_fallbacks=(("arms", "skeleton-union"),),
                 ),
             ),
         ),

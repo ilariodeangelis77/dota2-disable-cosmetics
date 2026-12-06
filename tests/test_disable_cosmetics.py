@@ -878,7 +878,7 @@ class MappingTests(unittest.TestCase):
         self.assertIsNone(plan.unresolved[0]["fallback_slot"])
         self.assertIn("hidden Persona slot", plan.unresolved[0]["reason"])
 
-    def test_oracle_automaton_assembles_all_normal_wearables(self):
+    def test_oracle_automaton_restores_all_normal_wearables(self):
         hero = "npc_dota_hero_oracle"
         normal_models = {
             "armor": "models/heroes/oracle/armor.vmdl",
@@ -894,6 +894,9 @@ class MappingTests(unittest.TestCase):
         )
         persona_weapon = (
             "models/items/oracle/oracle_carnival/oracle_carnival_weapon.vmdl"
+        )
+        persona_head = (
+            "models/items/oracle/oracle_carnival/oracle_carnival_head.vmdl"
         )
         persona_body = (
             "models/items/oracle/oracle_carnival/oracle_carnival_base_body.vmdl"
@@ -945,6 +948,13 @@ class MappingTests(unittest.TestCase):
                     nested_models=[("model_player", future_back_style)],
                 ),
                 item(
+                    924,
+                    hero=hero,
+                    slot="head_persona_1",
+                    baseitem="1",
+                    model=persona_head,
+                ),
+                item(
                     31357,
                     hero=hero,
                     slot="persona_selector",
@@ -974,6 +984,7 @@ class MappingTests(unittest.TestCase):
         self.assertEqual(by_target[persona_weapon].source, normal_models["weapon"])
         self.assertEqual(by_target[persona_back].source, normal_models["back"])
         self.assertEqual(by_target[future_back_style].source, normal_models["back"])
+        self.assertEqual(by_target[persona_head].source, normal_models["head"])
         self.assertEqual(by_target[automaton_edict].source, normal_edict)
         self.assertEqual(plan.unresolved, [])
         self.assertEqual(len(plan.model_compositions), 2)
@@ -985,18 +996,10 @@ class MappingTests(unittest.TestCase):
             self.assertEqual(composition.primary_source, normal_models["back"])
             self.assertEqual(composition.secondary_source, normal_models["armor"])
             self.assertEqual(composition.mode, "skeleton-union")
-            self.assertEqual(
-                composition.additional_parts,
-                (
-                    generator.ModelCompositionPart(
-                        source=normal_models["head"],
-                        mode="skeleton-union",
-                    ),
-                ),
-            )
-        self.assertEqual(plan.stats["persona_slot_defaults_restored"], 3)
+            self.assertEqual(composition.additional_parts, ())
+        self.assertEqual(plan.stats["persona_slot_defaults_restored"], 4)
         self.assertEqual(plan.stats["persona_profiles_validated"], 1)
-        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 3)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 4)
         self.assertEqual(plan.stats["persona_profile_slots_unresolved"], 0)
         self.assertEqual(plan.stats["persona_model_compositions_planned"], 2)
         self.assertEqual(plan.stats["persona_model_compositions_unresolved"], 0)
@@ -1226,6 +1229,7 @@ class MappingTests(unittest.TestCase):
             "weapon_persona_1": "models/items/legion/carnival/weapon.vmdl",
             "back_persona_1": "models/items/legion/carnival/back.vmdl",
             "misc_persona_1": "models/items/legion/carnival/gears.vmdl",
+            "head_persona_1": "models/items/legion/carnival/head.vmdl",
         }
         persona_body = "models/items/legion/carnival/base.vmdl"
         effects = (
@@ -1314,6 +1318,10 @@ class MappingTests(unittest.TestCase):
             by_target[persona_models["misc_persona_1"]].source,
             normal_models["shoulder"],
         )
+        self.assertEqual(
+            by_target[persona_models["head_persona_1"]].source,
+            normal_models["head"],
+        )
         for source, target in effects:
             self.assertEqual(by_target[target].source, source)
         self.assertEqual(plan.unresolved, [])
@@ -1321,20 +1329,12 @@ class MappingTests(unittest.TestCase):
         composition = plan.model_compositions[0]
         self.assertEqual(composition.target, persona_models["misc_persona_1"])
         self.assertEqual(composition.primary_source, normal_models["shoulder"])
-        self.assertEqual(composition.secondary_source, normal_models["head"])
+        self.assertEqual(composition.secondary_source, normal_models["arms"])
         self.assertEqual(composition.mode, "skeleton-union")
-        self.assertEqual(
-            composition.additional_parts,
-            (
-                generator.ModelCompositionPart(
-                    source=normal_models["arms"],
-                    mode="skeleton-union",
-                ),
-            ),
-        )
-        self.assertEqual(plan.stats["persona_slot_defaults_restored"], 3)
+        self.assertEqual(composition.additional_parts, ())
+        self.assertEqual(plan.stats["persona_slot_defaults_restored"], 4)
         self.assertEqual(plan.stats["persona_profiles_validated"], 1)
-        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 3)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 4)
         self.assertEqual(plan.stats["persona_profile_slots_unresolved"], 0)
         self.assertEqual(plan.stats["persona_model_compositions_planned"], 1)
         self.assertEqual(plan.stats["persona_model_compositions_unresolved"], 0)
@@ -1354,6 +1354,9 @@ class MappingTests(unittest.TestCase):
             ),
             "back_persona_1": (
                 "models/items/bristleback/bristlebot/bristlebot_back.vmdl"
+            ),
+            "head_persona_1": (
+                "models/items/bristleback/bristlebot/bristlebot_head.vmdl"
             ),
         }
         persona_body = "models/items/bristleback/bristlebot/bristlebot.vmdl"
@@ -1475,17 +1478,452 @@ class MappingTests(unittest.TestCase):
             by_target[persona_models["back_persona_1"]].source,
             normal_models["back"],
         )
+        self.assertEqual(
+            by_target[persona_models["head_persona_1"]].source,
+            normal_models["head"],
+        )
         for source, target in effects:
             self.assertEqual(by_target[target].source, source)
         self.assertEqual(plan.unresolved, [])
         self.assertEqual(plan.stats["persona_profiles_validated"], 1)
-        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 4)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 5)
         self.assertEqual(plan.stats["persona_profile_slots_unresolved"], 0)
         self.assertEqual(plan.stats["persona_model_compositions_planned"], 1)
         composition = plan.model_compositions[0]
         self.assertEqual(composition.target, persona_models["back_persona_1"])
         self.assertEqual(composition.primary_source, normal_models["back"])
-        self.assertEqual(composition.secondary_source, normal_models["head"])
+        self.assertEqual(composition.secondary_source, normal_models["arms"])
+        self.assertEqual(
+            composition.additional_parts,
+            (
+                generator.ModelCompositionPart(
+                    source=normal_models["neck"],
+                    mode="skeleton-union",
+                ),
+            ),
+        )
+
+    def test_lich_automaton_restores_normal_wearables_and_hides_hook_effects(self):
+        hero = "npc_dota_hero_lich"
+        normal_models = {
+            "arms": "models/heroes/lich/lich_bracer.vmdl",
+            "back": "models/heroes/lich/lich_horns.vmdl",
+            "belt": "models/heroes/lich/lich_dress.vmdl",
+            "neck": "models/heroes/lich/lich_neck_rock.vmdl",
+        }
+        persona_root = "models/items/lich/dark_carnival_lich"
+        persona_models = {
+            "arms_persona_1": f"{persona_root}/dark_carnival_lich_arms.vmdl",
+            "neck_persona_1": f"{persona_root}/dark_carnival_lich_neck.vmdl",
+            "misc_persona_1": f"{persona_root}/dark_carnival_lich_gears.vmdl",
+            "weapon_persona_1": f"{persona_root}/dark_carnival_lich_weapon.vmdl",
+        }
+        persona_body = f"{persona_root}/dark_carnival_lich.vmdl"
+        effect_root = "particles/econ/items/lich/lich_carnival"
+        chain_frost = (
+            "particles/units/heroes/hero_lich/lich_chain_frost.vpcf",
+            f"{effect_root}/abilities/lich_carnival_chain_frost.vpcf",
+        )
+        gaze = (
+            "particles/units/heroes/hero_lich/lich_gaze.vpcf",
+            f"{effect_root}/abilities/lich_carnival_immortal_gaze.vpcf",
+        )
+        frost_nova = (
+            "particles/units/heroes/hero_lich/lich_frost_nova.vpcf",
+            f"{effect_root}/abilities/lich_carnival_frostnova.vpcf",
+        )
+        hand_orb = f"{effect_root}/lich_carnival_ambient_hand_orb.vpcf"
+        hook_visuals = {
+            "arms_persona_1": [
+                {"type": "particle", "asset": chain_frost[0], "modifier": chain_frost[1]}
+            ],
+            "neck_persona_1": [
+                {"type": "particle", "asset": frost_nova[0], "modifier": frost_nova[1]}
+            ],
+            "weapon_persona_1": [{"type": "particle_create", "modifier": hand_orb}],
+        }
+        normal_defaults = tuple(
+            item(index, hero=hero, slot=slot, baseitem="1", model=model)
+            for index, (slot, model) in enumerate(normal_models.items(), start=1)
+        )
+        persona_defaults = tuple(
+            item(
+                20 + index,
+                hero=hero,
+                slot=slot,
+                baseitem="1",
+                model=model,
+                visuals=hook_visuals.get(slot),
+            )
+            for index, (slot, model) in enumerate(persona_models.items())
+        )
+        records = {
+            record.item_id: record
+            for record in (
+                *normal_defaults,
+                *persona_defaults,
+                # The Automaton head hook has no model, only effect rules.
+                item(
+                    879,
+                    hero=hero,
+                    slot="head_persona_1",
+                    baseitem="1",
+                    visuals=[
+                        {"type": "particle", "asset": gaze[0], "modifier": gaze[1]}
+                    ],
+                ),
+                item(
+                    36192,
+                    hero=hero,
+                    slot="persona_selector",
+                    visuals=[
+                        {
+                            "type": "entity_model",
+                            "asset": hero,
+                            "modifier": persona_body,
+                        }
+                    ],
+                ),
+            )
+        }
+
+        plan = generator.build_plan(
+            {},
+            records,
+            {hero: "models/heroes/lich/lich.vmdl"},
+            [],
+        )
+        by_target = {mapping.target: mapping for mapping in plan.mappings}
+
+        self.assertEqual(by_target[persona_body].source, "models/heroes/lich/lich.vmdl")
+        for persona_slot, normal_slot in (
+            ("arms_persona_1", "arms"),
+            ("neck_persona_1", "neck"),
+            ("misc_persona_1", "back"),
+            ("weapon_persona_1", "belt"),
+        ):
+            with self.subTest(persona_slot=persona_slot):
+                self.assertEqual(
+                    by_target[persona_models[persona_slot]].source,
+                    normal_models[normal_slot],
+                )
+        for source, target in (chain_frost, gaze, frost_nova):
+            self.assertEqual(by_target[target].source, source)
+        self.assertEqual(by_target[hand_orb].source, generator.NEUTRAL_PARTICLE)
+        self.assertEqual(plan.unresolved, [])
+        self.assertEqual(plan.model_compositions, [])
+        self.assertEqual(plan.stats["persona_slot_defaults_restored"], 4)
+        self.assertEqual(plan.stats["persona_profiles_validated"], 1)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 8)
+        self.assertEqual(plan.stats["persona_profile_slots_unresolved"], 0)
+
+    def test_pugna_automaton_assembles_gear_hook_and_restores_nether_ward(self):
+        hero = "npc_dota_hero_pugna"
+        normal_models = {
+            "arms": "models/heroes/pugna/pugna_bracers.vmdl",
+            "back": "models/heroes/pugna/pugna_cape.vmdl",
+            "belt": "models/heroes/pugna/pugna_belt.vmdl",
+            "head": "models/heroes/pugna/pugna_head.vmdl",
+            "shoulder": "models/heroes/pugna/pugna_shoulder.vmdl",
+            "weapon": "models/heroes/pugna/pugna_weapon.vmdl",
+        }
+        persona_root = "models/items/pugna/pugna_carnival"
+        persona_models = {
+            "arms_persona_1": f"{persona_root}/pugna_carnival_arms.vmdl",
+            "head_persona_1": f"{persona_root}/pugna_carnival_head.vmdl",
+            "weapon_persona_1": f"{persona_root}/pugna_carnival_weapon.vmdl",
+            "misc_persona_1": f"{persona_root}/pugna_carnival_gears.vmdl",
+        }
+        normal_ward = "models/heroes/pugna/pugna_ward.vmdl"
+        persona_ward = f"{persona_root}/pugna_carnival_ward.vmdl"
+        life_drain = (
+            "particles/units/heroes/hero_pugna/pugna_life_drain.vpcf",
+            "particles/econ/items/pugna/dark_carnival/pugna_carnival_life_drain.vpcf",
+        )
+        nether_blast = (
+            "particles/units/heroes/hero_pugna/pugna_netherblast.vpcf",
+            "particles/econ/items/pugna/dark_carnival/pugna_carnival_netherblast.vpcf",
+        )
+        claw_zap = (
+            "particles/econ/items/pugna/pugna_dark_carnival/"
+            "pugna_dark_carnival_claw_zap.vpcf"
+        )
+        hook_visuals = {
+            "arms_persona_1": [{"type": "particle_create", "modifier": claw_zap}],
+            "head_persona_1": [
+                {"type": "particle", "asset": life_drain[0], "modifier": life_drain[1]}
+            ],
+            "weapon_persona_1": [
+                {
+                    "type": "particle",
+                    "asset": nether_blast[0],
+                    "modifier": nether_blast[1],
+                }
+            ],
+        }
+        normal_defaults = tuple(
+            item(index, hero=hero, slot=slot, baseitem="1", model=model)
+            for index, (slot, model) in enumerate(normal_models.items(), start=1)
+        )
+        persona_defaults = tuple(
+            item(
+                20 + index,
+                hero=hero,
+                slot=slot,
+                baseitem="1",
+                model=model,
+                visuals=hook_visuals.get(slot),
+            )
+            for index, (slot, model) in enumerate(persona_models.items())
+        )
+        records = {
+            record.item_id: record
+            for record in (
+                *normal_defaults,
+                *persona_defaults,
+                item(
+                    33973,
+                    hero=hero,
+                    slot="ability3_persona_1",
+                    baseitem="1",
+                    visuals=[
+                        {
+                            "type": "entity_model",
+                            "asset": "npc_dota_pugna_nether_ward",
+                            "modifier": persona_ward,
+                        }
+                    ],
+                ),
+            )
+        }
+
+        plan = generator.build_plan(
+            {},
+            records,
+            {hero: "models/heroes/pugna/pugna.vmdl"},
+            [],
+            unit_models={"npc_dota_pugna_nether_ward": normal_ward},
+        )
+        by_target = {mapping.target: mapping for mapping in plan.mappings}
+
+        for persona_slot, normal_slot in (
+            ("arms_persona_1", "arms"),
+            ("head_persona_1", "head"),
+            ("weapon_persona_1", "weapon"),
+            ("misc_persona_1", "back"),
+        ):
+            with self.subTest(persona_slot=persona_slot):
+                self.assertEqual(
+                    by_target[persona_models[persona_slot]].source,
+                    normal_models[normal_slot],
+                )
+        self.assertEqual(by_target[persona_ward].source, normal_ward)
+        for source, target in (life_drain, nether_blast):
+            self.assertEqual(by_target[target].source, source)
+        self.assertEqual(by_target[claw_zap].source, generator.NEUTRAL_PARTICLE)
+        self.assertEqual(plan.unresolved, [])
+        self.assertEqual(len(plan.model_compositions), 1)
+        composition = plan.model_compositions[0]
+        self.assertEqual(composition.target, persona_models["misc_persona_1"])
+        self.assertEqual(composition.primary_source, normal_models["back"])
+        self.assertEqual(composition.secondary_source, normal_models["shoulder"])
+        self.assertEqual(composition.mode, "skeleton-union")
+        self.assertEqual(
+            composition.additional_parts,
+            (
+                generator.ModelCompositionPart(
+                    source=normal_models["belt"],
+                    mode="skeleton-union",
+                ),
+            ),
+        )
+        self.assertEqual(plan.stats["persona_profiles_validated"], 1)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 8)
+        self.assertEqual(plan.stats["persona_profile_slots_unresolved"], 0)
+        self.assertEqual(plan.stats["persona_model_compositions_planned"], 1)
+
+    def test_sven_automaton_restores_every_normal_wearable(self):
+        hero = "npc_dota_hero_sven"
+        normal_models = {
+            "arms": "models/heroes/sven/sven_gauntlet.vmdl",
+            "belt": "models/heroes/sven/sven_belt.vmdl",
+            "head": "models/heroes/sven/sven_mask.vmdl",
+            "shoulder": "models/heroes/sven/sven_shoulder.vmdl",
+            "weapon": "models/heroes/sven/sven_sword.vmdl",
+        }
+        persona_root = "models/items/sven/dark_carnival_sven"
+        persona_models = {
+            "head_persona_1": f"{persona_root}/dark_carnival_sven_head.vmdl",
+            "belt_persona_1": f"{persona_root}/dark_carnival_sven_belt.vmdl",
+            "shoulder_persona_1": f"{persona_root}/dark_carnival_sven_shoulders.vmdl",
+            "weapon_persona_1": f"{persona_root}/dark_carnival_sven_weapon.vmdl",
+            "back_persona_1": f"{persona_root}/dark_carnival_sven_back_gears.vmdl",
+        }
+        attack_blur = (
+            "particles/units/heroes/hero_sven/sven_attack_blur.vpcf",
+            "particles/econ/items/sven/dark_carnival/sven_carnival_attack_blur.vpcf",
+        )
+        loadout = (
+            "particles/units/heroes/hero_sven/sven_loadout.vpcf",
+            "particles/econ/items/sven/dark_carnival/sven_carnival_loadout.vpcf",
+        )
+        hook_visuals = {
+            "weapon_persona_1": [
+                {"type": "particle", "asset": attack_blur[0], "modifier": attack_blur[1]}
+            ],
+            "head_persona_1": [
+                {"type": "particle", "asset": loadout[0], "modifier": loadout[1]}
+            ],
+        }
+        records = {
+            record.item_id: record
+            for record in (
+                *(
+                    item(index, hero=hero, slot=slot, baseitem="1", model=model)
+                    for index, (slot, model) in enumerate(
+                        normal_models.items(), start=1
+                    )
+                ),
+                *(
+                    item(
+                        20 + index,
+                        hero=hero,
+                        slot=slot,
+                        baseitem="1",
+                        model=model,
+                        visuals=hook_visuals.get(slot),
+                    )
+                    for index, (slot, model) in enumerate(persona_models.items())
+                ),
+            )
+        }
+
+        plan = generator.build_plan(
+            {},
+            records,
+            {hero: "models/heroes/sven/sven.vmdl"},
+            [],
+        )
+        by_target = {mapping.target: mapping for mapping in plan.mappings}
+
+        for persona_slot, normal_slot in (
+            ("head_persona_1", "head"),
+            ("belt_persona_1", "belt"),
+            ("shoulder_persona_1", "shoulder"),
+            ("weapon_persona_1", "weapon"),
+            ("back_persona_1", "arms"),
+        ):
+            with self.subTest(persona_slot=persona_slot):
+                self.assertEqual(
+                    by_target[persona_models[persona_slot]].source,
+                    normal_models[normal_slot],
+                )
+        for source, target in (attack_blur, loadout):
+            self.assertEqual(by_target[target].source, source)
+        self.assertEqual(plan.unresolved, [])
+        self.assertEqual(plan.model_compositions, [])
+        self.assertEqual(plan.stats["persona_profiles_validated"], 1)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 7)
+
+    def test_tidehunter_automaton_assembles_back_hook_and_restores_anchor_unit(self):
+        hero = "npc_dota_hero_tidehunter"
+        normal_models = {
+            "arms": "models/heroes/tidehunter/tidehunter_bracer.vmdl",
+            "belt": "models/heroes/tidehunter/tidehunter_belt.vmdl",
+            "offhand_weapon": "models/heroes/tidehunter/tidehunter_fish.vmdl",
+            "weapon": "models/heroes/tidehunter/tidehunter_anchor.vmdl",
+        }
+        persona_root = "models/items/tidehunter/tidehunter_carnival"
+        persona_back = f"{persona_root}/tidehunter_carnival_back.vmdl"
+        persona_weapon = f"{persona_root}/tidehunter_carnival_weapon.vmdl"
+        anchor_unit = "npc_dota_unit_tidehunter_anchor"
+        normal_chain = "particles/models/heroes/tidehunter/tidehunter_chain_model.vmdl"
+        persona_chain = (
+            "particles/models/heroes/tidehunter/tidehunter_carnival_chain_model.vmdl"
+        )
+        key_ambient = (
+            "particles/econ/items/tidehunter/tidehunter_carnival/"
+            "tidehunter_carnival_ambient__keyweapon.vpcf"
+        )
+        ravage = (
+            "particles/units/heroes/hero_tidehunter/tidehunter_spell_ravage.vpcf",
+            "particles/econ/items/tidehunter/dark_carnival/tidehunter_carnival_ravage.vpcf",
+        )
+        gush = (
+            "particles/units/heroes/hero_tidehunter/tidehunter_gush.vpcf",
+            "particles/econ/items/tidehunter/dark_carnival/tidehunter_carnival_gush.vpcf",
+        )
+        records = {
+            record.item_id: record
+            for record in (
+                *(
+                    item(index, hero=hero, slot=slot, baseitem="1", model=model)
+                    for index, (slot, model) in enumerate(
+                        normal_models.items(), start=1
+                    )
+                ),
+                item(
+                    836,
+                    hero=hero,
+                    slot="back_persona_1",
+                    baseitem="1",
+                    model=persona_back,
+                    visuals=[
+                        {"type": "particle", "asset": ravage[0], "modifier": ravage[1]}
+                    ],
+                ),
+                item(
+                    837,
+                    hero=hero,
+                    slot="weapon_persona_1",
+                    baseitem="1",
+                    model=persona_weapon,
+                    visuals=[
+                        {"type": "particle_create", "modifier": key_ambient},
+                        {
+                            "type": "entity_model",
+                            "asset": anchor_unit,
+                            "modifier": persona_chain,
+                        },
+                    ],
+                ),
+                item(
+                    894,
+                    hero=hero,
+                    slot="head_persona_1",
+                    baseitem="1",
+                    visuals=[
+                        {"type": "particle", "asset": gush[0], "modifier": gush[1]}
+                    ],
+                ),
+            )
+        }
+
+        plan = generator.build_plan(
+            {},
+            records,
+            {hero: "models/heroes/tidehunter/tidehunter.vmdl"},
+            [],
+            unit_models={anchor_unit: normal_chain},
+        )
+        by_target = {mapping.target: mapping for mapping in plan.mappings}
+
+        self.assertEqual(by_target[persona_weapon].source, normal_models["weapon"])
+        self.assertEqual(
+            by_target[persona_back].source,
+            normal_models["offhand_weapon"],
+        )
+        self.assertEqual(by_target[persona_chain].source, normal_chain)
+        self.assertEqual(by_target[key_ambient].source, generator.NEUTRAL_PARTICLE)
+        for source, target in (ravage, gush):
+            self.assertEqual(by_target[target].source, source)
+        self.assertEqual(plan.unresolved, [])
+        self.assertEqual(len(plan.model_compositions), 1)
+        composition = plan.model_compositions[0]
+        self.assertEqual(composition.target, persona_back)
+        self.assertEqual(composition.primary_source, normal_models["offhand_weapon"])
+        self.assertEqual(composition.secondary_source, normal_models["belt"])
+        self.assertEqual(composition.mode, "skeleton-union")
         self.assertEqual(
             composition.additional_parts,
             (
@@ -1493,12 +1931,10 @@ class MappingTests(unittest.TestCase):
                     source=normal_models["arms"],
                     mode="skeleton-union",
                 ),
-                generator.ModelCompositionPart(
-                    source=normal_models["neck"],
-                    mode="skeleton-union",
-                ),
             ),
         )
+        self.assertEqual(plan.stats["persona_profiles_validated"], 1)
+        self.assertEqual(plan.stats["persona_profile_slots_resolved"], 6)
 
     def test_invoker_persona_restores_adult_wearables_and_forge_spirit(self):
         hero = "npc_dota_hero_invoker"
@@ -4362,7 +4798,7 @@ class ModelPatcherDiscoveryTests(unittest.TestCase):
             0,
             stdout=(
                 f"Dota2ModelSkinPatcher {model_patcher.MODEL_PATCHER_VERSION} "
-                "(ValveResourceFormat 15.0.4937)\n"
+                "(ValveResourceFormat 20.1.7467)\n"
             ),
             stderr="",
         )
@@ -4373,7 +4809,7 @@ class ModelPatcherDiscoveryTests(unittest.TestCase):
         process = subprocess.CompletedProcess(
             [],
             0,
-            stdout="Dota2ModelSkinPatcher 0.1.0 (ValveResourceFormat 15.0.4937)\n",
+            stdout="Dota2ModelSkinPatcher 0.1.0 (ValveResourceFormat 20.1.7467)\n",
             stderr="",
         )
         with (

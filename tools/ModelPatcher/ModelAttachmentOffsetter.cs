@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using ValveKeyValue;
 using ValveResourceFormat;
 using ValveResourceFormat.ResourceTypes;
 using ValveResourceFormat.Serialization.KeyValues;
@@ -85,7 +86,7 @@ internal static class ModelAttachmentOffsetter
         IReadOnlyList<double> offset)
     {
         var adjusted = 0;
-        foreach (var entry in GetArray(mesh.Data, "m_attachments").Properties.Values)
+        foreach (var entry in GetArray(mesh.Data, "m_attachments").Values)
         {
             var wrapper = RequireObject(entry, "attachment");
             var attachment = wrapper.GetSubCollection("value") ?? wrapper;
@@ -112,26 +113,27 @@ internal static class ModelAttachmentOffsetter
                     throw new InvalidDataException(
                         $"Attachment {name} has a malformed influence offset.");
                 }
+                if (!vector.IsArray)
+                {
+                    throw new InvalidDataException(
+                        $"Attachment {name} has a malformed influence offset.");
+                }
+                var coordinates = vector.AsArraySpan();
                 for (var axis = 0; axis < 3; axis++)
                 {
-                    var key = axis.ToString(CultureInfo.InvariantCulture);
-                    var coordinate = vector.Properties[key];
-                    var value = Convert.ToDouble(
-                        coordinate.Value,
-                        CultureInfo.InvariantCulture) + offset[axis];
-                    vector.Properties[key] = coordinate.Type switch
+                    var coordinate = coordinates[axis];
+                    var value = Convert.ToDouble(coordinate, CultureInfo.InvariantCulture)
+                        + offset[axis];
+                    var replacement = coordinate.ValueType switch
                     {
-                        ValveKeyValue.KVValueType.FloatingPoint => new KVValue(
-                            coordinate.Type,
-                            coordinate.Flag,
+                        KVValueType.FloatingPoint => new KVObject(
                             Convert.ToSingle(value, CultureInfo.InvariantCulture)),
-                        ValveKeyValue.KVValueType.FloatingPoint64 => new KVValue(
-                            coordinate.Type,
-                            coordinate.Flag,
-                            value),
+                        KVValueType.FloatingPoint64 => new KVObject(value),
                         _ => throw new InvalidDataException(
                             $"Attachment {name} uses a non-floating-point offset."),
                     };
+                    replacement.Flag = coordinate.Flag;
+                    coordinates[axis] = replacement;
                 }
             }
             adjusted++;
@@ -140,7 +142,7 @@ internal static class ModelAttachmentOffsetter
     }
 
     private static IEnumerable<string> AttachmentNames(Mesh mesh) =>
-        GetArray(mesh.Data, "m_attachments").Properties.Values.Select(entry =>
+        GetArray(mesh.Data, "m_attachments").Values.Select(entry =>
         {
             var wrapper = RequireObject(entry, "attachment");
             return (wrapper.GetSubCollection("value") ?? wrapper)
@@ -291,13 +293,12 @@ internal static class ModelAttachmentOffsetter
     }
 
     private static KVObject GetArray(KVObject owner, string key) =>
-        owner.Properties.TryGetValue(key, out var value)
-            && value.Value is KVObject array
-            && array.IsArray
+        owner.TryGetValue(key, out var array) && array.IsArray
             ? array
             : throw new InvalidDataException($"Expected array property {key}.");
 
-    private static KVObject RequireObject(KVValue value, string label) =>
-        value.Value as KVObject
-            ?? throw new InvalidDataException($"Expected object for {label}.");
+    private static KVObject RequireObject(KVObject value, string label) =>
+        value.IsCollection || value.IsArray
+            ? value
+            : throw new InvalidDataException($"Expected object for {label}.");
 }

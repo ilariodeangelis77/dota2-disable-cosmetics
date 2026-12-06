@@ -18,7 +18,7 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## ValveResourceFormat
 
-The bundled model material-group patching component uses [ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat), version 15.0.4937.
+The bundled model material-group patching component uses [ValveResourceFormat](https://github.com/ValveResourceFormat/ValveResourceFormat), version 20.1.7467.
 
 MIT License
 
